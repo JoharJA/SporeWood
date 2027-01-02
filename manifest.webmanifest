@@ -1,0 +1,1 @@
+{ "name": "غابة الأبواغ", "short_name": "الأبواغ", "lang": "ar", "dir": "rtl", "start_url": "./", "display": "fullscreen", "orientation": "any", "background_color": "#0b2430", "theme_color": "#0b2430", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

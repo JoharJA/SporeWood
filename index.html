@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>غابة الأبواغ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2a1838">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>body { margin: 0; background: #263c7a; color: #fffdf5; font: 20px/1.7 'Segoe UI', Tahoma, sans-serif; } #wait { height: 100vh; display: grid; place-content: center; text-align: center; padding: 0 24px; white-space: pre-line; }</style>
+</head>
+<body>
+<p id="wait" role="status">عم بنجهّز الغابة...</p>
+<noscript>اللعبة بدها JavaScript.</noscript>
+<script>
+const VERSION_HERE = '4b0f9a7aa5';
+window.renew = async () => {
+  try {
+    const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : '';
+    if (!/^[0-9a-f]{7,40}$/.test(v) || v === VERSION_HERE || sessionStorage.getItem('spore.tried') === v) return;
+    await fetch(location.pathname + location.search, { cache: 'reload' });
+    if (window.busy?.()) return; // a game has begun meanwhile: next time
+    sessionStorage.setItem('spore.tried', v);
+    location.reload();
+  } catch { /* no connection: play the copy that is here */ }
+};
+renew();
+(async () => {
+  const say = t => { document.getElementById('wait').textContent = t; }, NAME = 'spore.key';
+  const mine = () => { try { return localStorage.getItem(NAME); } catch { return null; } }, keep = k => { try { k ? localStorage.setItem(NAME, k) : localStorage.removeItem(NAME); } catch { /* private window */ } };
+  const given = (/[#&]k=([\w-]{22})(?:&|$)/.exec(location.hash) || [])[1], tries = [...new Set([given, mine()])].filter(Boolean);
+  if (!tries.length) { say('هاي اللعبة خاصة.\nافتحها من الرابط الكامل اللي وصلك من صاحبها.'); return; }
+  let data;
+  try { const r = await fetch('game.bin?v=' + VERSION_HERE); if (!r.ok) throw 0; data = await r.arrayBuffer(); } catch { say('ما قدرنا ننزّل اللعبة. شيّك على النت وحدّث الصفحة.'); return; }
+  let plain = null, key = '';
+  for (const t of tries) {
+    try {
+      const raw = Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '=='), c => c.charCodeAt(0));
+      const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+      plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, k, data.slice(12)); key = t; break;
+    } catch { /* not this one */ }
+  }
+  if (!plain) { keep(''); say('هاد الرابط ما عاد شغّال.\nاطلب الرابط الجديد من صاحب اللعبة.'); return; }
+  keep(key);
+  try {
+    const g = JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text()), imports = {};
+    for (const [f, s] of Object.entries(g.js)) imports['spore/' + f] = URL.createObjectURL(new Blob([s], { type: 'text/javascript' }));
+    const map = document.createElement('script'), css = document.createElement('style'), go = document.createElement('script');
+    map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); css.textContent = g.css;
+    window.SPORE_KEY = key;
+    document.head.querySelector('style').remove(); document.head.append(css, map);
+    document.body.innerHTML = g.body;
+    go.type = 'module'; go.textContent = "import 'spore/main.js';"; document.body.append(go);
+  } catch { say('المتصفح هاد قديم على اللعبة. جرّب Chrome محدّث.'); }
+})();
+</script>
+</body>
+</html>
